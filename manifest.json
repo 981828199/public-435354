@@ -1,0 +1,6 @@
+{
+  "name": "FastMemo",
+  "short_name": "Memo",
+  "start_url": "index.html",
+  "display": "standalone"
+}

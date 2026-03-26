@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>FastMemo</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <style>
+    :root { --bg: #fff; --txt: #000; --acc: #007aff; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body, html { margin: 0; height: 100%; background: var(--bg); color: var(--txt); font-family: sans-serif; overflow: hidden; }
+    
+    .stack { display: flex; width: 200vw; height: 100%; transition: transform 0.2s cubic-bezier(0,0,0,1); }
+    .view { width: 100vw; height: 100%; display: flex; flex-direction: column; }
+    body.edit-mode .stack { transform: translateX(-100vw); }
+
+    .header { height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid #eee; }
+    .list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .item { padding: 15px 20px; border-bottom: 1px solid #eee; font-size: 16px; display: block; width: 100%; text-align: left; background: none; border-left: none; border-right: none; }
+    
+    textarea { flex: 1; border: none; padding: 20px; font-size: 16px; outline: none; resize: none; width: 100%; }
+    .btn { font-size: 16px; color: var(--acc); border: none; background: none; padding: 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div class="stack" id="s">
+  <div class="view">
+    <div class="header">
+      <strong>MEMOS</strong>
+      <button class="btn" onclick="n()">NEW</button>
+    </div>
+    <div class="list" id="l"></div>
+  </div>
+  <div class="view">
+    <div class="header">
+      <button class="btn" onclick="b()">BACK</button>
+      <button class="btn" onclick="d()" style="color:red">DEL</button>
+    </div>
+    <textarea id="e" placeholder="..."></textarea>
+  </div>
+</div>
+<script>
+let db, cur = null;
+const el = document.getElementById('e'), list = document.getElementById('l'), st = document.getElementById('s');
+
+const r = indexedDB.open('fdb', 1);
+r.onupgradeneeded = e => e.target.result.createObjectStore('m', { keyPath: 'id', autoIncrement: true });
+r.onsuccess = e => {
+  db = e.target.result;
+  v();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+};
+
+function v() {
+  const t = db.transaction('m').objectStore('m').getAll();
+  t.onsuccess = () => {
+    list.innerHTML = t.result.reverse().map(i => `<button class="item" onclick="o(${i.id})">${i.t.split('\n')[0] || '...'}</button>`).join('');
+  };
+}
+
+function n() { cur = null; el.value = ''; document.body.classList.add('edit-mode'); el.focus(); }
+function o(id) {
+  cur = id;
+  db.transaction('m').objectStore('m').get(id).onsuccess = e => {
+    el.value = e.target.result.t;
+    document.body.classList.add('edit-mode');
+  };
+}
+function b() { document.body.classList.remove('edit-mode'); v(); }
+function d() { if (cur && confirm('DEL?')) db.transaction('m', 'readwrite').objectStore('m').delete(cur).onsuccess = b; else b(); }
+
+let h = null;
+el.oninput = () => {
+  clearTimeout(h);
+  h = setTimeout(() => {
+    if (!el.value.trim() && !cur) return;
+    const t = db.transaction('m', 'readwrite');
+    const o = { t: el.value, u: Date.now() };
+    if (cur) o.id = cur;
+    t.objectStore('m').put(o).onsuccess = e => { if (!cur) cur = e.target.result; };
+  }, 200);
+};
+</script>
+</body>
+</html>
